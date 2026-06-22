@@ -1,0 +1,114 @@
+{
+  "version": "2026.06.22.001",
+  "created_at": "2026-06-22 00:00:00",
+  "storage": {
+    "primary": "cos",
+    "cos_base_url": "https://<bucket-name>-<appid>.cos.<region>.myqcloud.com/jproduct/eps-reservior",
+    "github_release_url": "https://github.com/<owner>/<repo>/releases/latest"
+  },
+  "components": {
+    "env.offline": {
+      "type": "archive",
+      "url": "${cos_base_url}/env/eps-reservoir-local-offline.tar.gz",
+      "sha256": "",
+      "target": "/opt/eps-reservoir",
+      "mode": "install"
+    },
+    "app.jar": {
+      "type": "file",
+      "url": "${cos_base_url}/app/eps-reservoir-local.jar",
+      "sha256": "",
+      "target": "/opt/eps-reservoir/app/eps-reservoir-local/target/eps-reservoir-local.jar",
+      "mode": "replace"
+    },
+    "mysql.name_pool": {
+      "type": "mysql_table",
+      "table": "eps_reservoir_name_pool",
+      "url": "${cos_base_url}/data/mysql/eps_reservoir_name_pool.sql.gz",
+      "sha256": "",
+      "mode": "replace"
+    },
+    "mysql.hotel_rotation": {
+      "type": "mysql_table",
+      "table": "eps_reservoir_hotel_rotation",
+      "url": "${cos_base_url}/data/mysql/eps_reservoir_hotel_rotation.sql.gz",
+      "sha256": "",
+      "mode": "replace"
+    },
+    "mysql.daily_task": {
+      "type": "mysql_table",
+      "table": "eps_reservoir_daily_task",
+      "url": "${cos_base_url}/data/mysql/eps_reservoir_daily_task.sql.gz",
+      "sha256": "",
+      "mode": "replace"
+    },
+    "mysql.task_detail": {
+      "type": "mysql_table",
+      "table": "eps_reservoir_task_detail",
+      "url": "${cos_base_url}/data/mysql/eps_reservoir_task_detail.sql.gz",
+      "sha256": "",
+      "mode": "replace"
+    },
+    "mysql.execute_result": {
+      "type": "mysql_table",
+      "table": "eps_reservoir_task_execute_result",
+      "url": "${cos_base_url}/data/mysql/eps_reservoir_task_execute_result.sql.gz",
+      "sha256": "",
+      "mode": "replace"
+    },
+    "mysql.ledger": {
+      "type": "mysql_table",
+      "table": "simulate_book_order_ledger",
+      "url": "${cos_base_url}/data/mysql/simulate_book_order_ledger.sql.gz",
+      "sha256": "",
+      "mode": "replace"
+    },
+    "mysql.config": {
+      "type": "mysql_table",
+      "table": "eps_local_config",
+      "url": "${cos_base_url}/data/mysql/eps_local_config.sql.gz",
+      "sha256": "",
+      "mode": "merge"
+    },
+    "redis.cursor": {
+      "type": "redis_keys",
+      "keys": [
+        "eps_reservoir_cursor:*",
+        "eps_reservoir_name_cursor"
+      ],
+      "url": "${cos_base_url}/data/redis/redis_cursor.json.gz",
+      "sha256": "",
+      "mode": "replace"
+    }
+  },
+  "profiles": {
+    "init": [
+      "env.offline",
+      "app.jar",
+      "mysql.name_pool",
+      "mysql.hotel_rotation",
+      "mysql.daily_task",
+      "mysql.task_detail",
+      "mysql.execute_result",
+      "mysql.ledger",
+      "mysql.config",
+      "redis.cursor"
+    ],
+    "app": [
+      "app.jar"
+    ],
+    "data": [
+      "mysql.name_pool",
+      "mysql.hotel_rotation",
+      "mysql.daily_task",
+      "mysql.task_detail",
+      "mysql.execute_result",
+      "mysql.ledger",
+      "redis.cursor"
+    ],
+    "cursor": [
+      "redis.cursor"
+    ]
+  }
+}
+
