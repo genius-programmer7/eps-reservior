@@ -155,7 +155,7 @@ build_env() {
     mkdir -p "${EPS_HOME}/bin"
     local github_script
     for github_script in eps-github-common.sh publish-github.sh update-github.sh install-github.sh; do
-        if [ -f "${SCRIPT_DIR}/${github_script}" ]; then
+        if [ -f "${SCRIPT_DIR}/${github_script}" ] && [ "${SCRIPT_DIR}/${github_script}" != "${EPS_HOME}/bin/${github_script}" ]; then
             cp "${SCRIPT_DIR}/${github_script}" "${EPS_HOME}/bin/${github_script}"
             chmod +x "${EPS_HOME}/bin/${github_script}"
         fi

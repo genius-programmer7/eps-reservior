@@ -14,6 +14,8 @@ GITHUB_ENV_FILE="${GITHUB_ENV_FILE:-${EPS_HOME}/config/github.env}"
 GITHUB_REPO="${GITHUB_REPO:-genius-programmer7/eps-reservior}"
 GITHUB_API="${GITHUB_API:-https://api.github.com}"
 GITHUB_UPLOADS="${GITHUB_UPLOADS:-https://uploads.github.com}"
+GITHUB_CONNECT_TIMEOUT="${GITHUB_CONNECT_TIMEOUT:-20}"
+GITHUB_MAX_TIME="${GITHUB_MAX_TIME:-300}"
 DOWNLOAD_DIR="${DOWNLOAD_DIR:-${EPS_HOME}/cache/downloads}"
 RELEASE_DIR="${RELEASE_DIR:-${EPS_HOME}/release}"
 
@@ -51,7 +53,7 @@ github_api() {
     local url="$2"
     shift 2
     github_header_args
-    curl -fsS -X "${method}" "${GITHUB_CURL_HEADERS[@]}" "$@" "${url}"
+    curl -fsS --connect-timeout "${GITHUB_CONNECT_TIMEOUT}" --max-time "${GITHUB_MAX_TIME}" -X "${method}" "${GITHUB_CURL_HEADERS[@]}" "$@" "${url}"
 }
 
 json_value() {
@@ -172,7 +174,7 @@ upload_asset() {
     delete_asset_if_exists "${release_id}" "${asset_name}"
     log "upload release asset: ${asset_name}"
     github_header_args
-    curl -fsS -X POST "${GITHUB_CURL_HEADERS[@]}" \
+    curl -fsS --connect-timeout "${GITHUB_CONNECT_TIMEOUT}" --max-time "${GITHUB_MAX_TIME}" -X POST "${GITHUB_CURL_HEADERS[@]}" \
         -H "Content-Type: application/octet-stream" \
         --data-binary @"${file}" \
         "${GITHUB_UPLOADS}/repos/${GITHUB_REPO}/releases/${release_id}/assets?name=${asset_name}" >/dev/null
@@ -192,7 +194,7 @@ download_asset() {
     [ -n "${asset_id}" ] || return 2
     log "download release asset: ${tag}/${asset_name}"
     github_header_args
-    curl -fsSL "${GITHUB_CURL_HEADERS[@]}" \
+    curl -fsSL --connect-timeout "${GITHUB_CONNECT_TIMEOUT}" --max-time "${GITHUB_MAX_TIME}" "${GITHUB_CURL_HEADERS[@]}" \
         -H "Accept: application/octet-stream" \
         -o "${dest}.tmp" \
         "${GITHUB_API}/repos/${GITHUB_REPO}/releases/assets/${asset_id}"
