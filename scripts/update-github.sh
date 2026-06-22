@@ -9,6 +9,8 @@ PROFILE=""
 ONLY=""
 DAY="$(date '+%Y%m%d')"
 MODE="${MODE:-replace}"
+TRUNCATED_TABLES_FILE="${TMPDIR:-/tmp}/eps-update-truncated.$$"
+trap 'rm -f "${TRUNCATED_TABLES_FILE}"' EXIT
 
 usage() {
     cat <<EOF
@@ -104,10 +106,15 @@ import_mysql_dump() {
     local file="$1"
     local table="$2"
     [ -s "${file}" ] || return
-    backup_table "${table}"
-    if [ "${MODE}" = "replace" ]; then
+    local first_replace=0
+    if [ "${MODE}" = "replace" ] && ! grep -Fxq "${table}" "${TRUNCATED_TABLES_FILE}" 2>/dev/null; then
+        first_replace=1
+    fi
+    if [ "${first_replace}" = "1" ]; then
+        backup_table "${table}"
         log "truncate mysql table: ${table}"
         mysql_exec "${MYSQL_DB}" -e "SET FOREIGN_KEY_CHECKS=0; TRUNCATE TABLE ${table}; SET FOREIGN_KEY_CHECKS=1;"
+        echo "${table}" >> "${TRUNCATED_TABLES_FILE}"
     fi
     log "import mysql dump: $(basename "${file}")"
     gzip -dc "${file}" | mysql_exec "${MYSQL_DB}"
@@ -228,7 +235,7 @@ apply_data() {
 
 apply_mysql_base() {
     local tag="${DATA_TAG:-}"
-    tag="$(resolve_tag "${tag}" "data")"
+    tag="$(resolve_tag "${tag}" "data-base-v")"
     local dir file table
     dir="$(download_all_assets "${tag}")"
     for file in "${dir}"/mysql-*-full-*.sql.gz; do
@@ -240,7 +247,7 @@ apply_mysql_base() {
 
 apply_mysql_day() {
     local tag="${DATA_TAG:-}"
-    tag="$(resolve_tag "${tag}" "data")"
+    tag="$(resolve_tag "${tag}" "data-day-${DAY}-v")"
     local dir file table
     dir="$(download_all_assets "${tag}")"
     for file in "${dir}"/mysql-*-"${DAY}".sql.gz; do
@@ -253,7 +260,7 @@ apply_mysql_day() {
 apply_mysql_table() {
     local table="$1"
     local tag="${DATA_TAG:-}"
-    tag="$(resolve_tag "${tag}" "data")"
+    tag="$(resolve_tag "${tag}" "data-v")"
     local dir file
     dir="$(download_all_assets "${tag}")"
     file="$(find "${dir}" -maxdepth 1 -type f \( -name "mysql-${table}-full-*.sql.gz" -o -name "mysql-${table}-*.sql.gz" \) | sort | tail -n 1)"
@@ -264,11 +271,11 @@ apply_mysql_table() {
 case "${PROFILE}:${ONLY}" in
     init:)
         apply_env
-        # env 包落地后可能才有 bootstrap/start 脚本；先装依赖，再导入数据。
+        apply_app
+        # env 包落地后可能才有 bootstrap/start 脚本；jar 先落地，再初始化应用。
         if [ -x "${EPS_HOME}/bin/bootstrap-env.sh" ]; then
             "${EPS_HOME}/bin/bootstrap-env.sh" install-offline
         fi
-        apply_app
         apply_data
         if [ -x "${EPS_HOME}/bin/start-all.sh" ]; then
             "${EPS_HOME}/bin/stop-all.sh" || true

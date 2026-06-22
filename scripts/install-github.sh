@@ -132,12 +132,11 @@ EOF
     chmod 600 "${EPS_HOME}/config/github.env"
 fi
 
-if [ -x "${EPS_HOME}/bin/bootstrap-env.sh" ]; then
-    "${EPS_HOME}/bin/bootstrap-env.sh" install-offline
-fi
-
 if [ -x "${EPS_HOME}/bin/update-github.sh" ]; then
     APP_TAG="${APP_TAG}" DATA_TAG="${DATA_TAG}" MODE="${MODE}" "${EPS_HOME}/bin/update-github.sh" --only app
+    if [ -x "${EPS_HOME}/bin/bootstrap-env.sh" ]; then
+        "${EPS_HOME}/bin/bootstrap-env.sh" install-offline
+    fi
     APP_TAG="${APP_TAG}" DATA_TAG="${DATA_TAG}" MODE="${MODE}" "${EPS_HOME}/bin/update-github.sh" --profile data
     "${EPS_HOME}/bin/stop-all.sh" || true
     "${EPS_HOME}/bin/start-all.sh"
