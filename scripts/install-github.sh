@@ -76,7 +76,8 @@ PY
     mkdir -p "${dest_dir}"
     log "download ${tag}/${asset_name}" >&2
     github_header_args "application/octet-stream"
-    curl -fsSL "${GITHUB_CURL_HEADERS[@]}" \
+    curl -fsSL --connect-timeout 20 --retry 5 --retry-delay 2 --retry-all-errors \
+        "${GITHUB_CURL_HEADERS[@]}" \
         -o "${dest_dir}/${asset_name}.tmp" \
         "${asset_url}"
     mv "${dest_dir}/${asset_name}.tmp" "${dest_dir}/${asset_name}"
@@ -89,7 +90,8 @@ refresh_deploy_scripts() {
         target="${EPS_HOME}/bin/${name}"
         log "refresh deploy script: ${name}"
         github_header_args "application/vnd.github.raw+json"
-        curl -fsSL "${GITHUB_CURL_HEADERS[@]}" \
+        curl -fsSL --connect-timeout 20 --retry 5 --retry-delay 2 --retry-all-errors \
+            "${GITHUB_CURL_HEADERS[@]}" \
             -o "${target}.tmp" \
             "${GITHUB_API}/repos/${GITHUB_REPO}/contents/scripts/${name}?ref=${GITHUB_BRANCH}"
         mv "${target}.tmp" "${target}"

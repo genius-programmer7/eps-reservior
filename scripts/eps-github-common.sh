@@ -11,7 +11,7 @@ RELEASE_TAG="${RELEASE_TAG:-eps-current}"
 GITHUB_API="${GITHUB_API:-https://api.github.com}"
 GITHUB_UPLOADS="${GITHUB_UPLOADS:-https://uploads.github.com}"
 GITHUB_CONNECT_TIMEOUT="${GITHUB_CONNECT_TIMEOUT:-20}"
-GITHUB_MAX_TIME="${GITHUB_MAX_TIME:-900}"
+GITHUB_MAX_TIME="${GITHUB_MAX_TIME:-7200}"
 MYSQL_HOST="${MYSQL_HOST:-127.0.0.1}"
 MYSQL_PORT="${MYSQL_PORT:-3306}"
 MYSQL_USER="${MYSQL_USER:-root}"
@@ -110,7 +110,8 @@ PY
     [ -n "${asset_name}" ] && [ -n "${asset_url}" ] || return 2
     ensure_dir "$(dirname "${dest}")"
     github_header_args 'application/octet-stream'
-    curl -fsSL --connect-timeout "${GITHUB_CONNECT_TIMEOUT}" --max-time "${GITHUB_MAX_TIME}" \
+    curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors \
+        --connect-timeout "${GITHUB_CONNECT_TIMEOUT}" --max-time "${GITHUB_MAX_TIME}" \
         "${GITHUB_CURL_HEADERS[@]}" \
         -o "${dest}.tmp" "${asset_url}"
     mv "${dest}.tmp" "${dest}"
