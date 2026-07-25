@@ -64,7 +64,8 @@ download_app() {
 }
 
 apply_pool() {
-    local table="$1" tag="${RELEASE_TAG}" dest="${RELEASE_DIR}/download/${table}.sql.gz"
+    local table="$1" tag="${RELEASE_TAG}"
+    local dest="${RELEASE_DIR}/download/${table}.sql.gz"
     download_asset_pattern "${tag}" "mysql-${table}-full*.sql.gz" "${dest}" || die "pool asset not found: ${tag}/${table}"
     table_exists "${table}" || die "pool table does not exist: ${table}"
     local backup="${EPS_HOME}/backup/mysql/${table}-$(date '+%Y%m%d-%H%M%S').sql.gz"

@@ -75,7 +75,7 @@ get_release() {
 latest_release_tag() {
     local prefix="$1" out="${RELEASE_DIR}/github-releases.json"
     github_api GET "${GITHUB_API}/repos/${GITHUB_REPO}/releases?per_page=100" -o "${out}" >/dev/null
-    python3 "${out}" "${prefix}" <<'PY'
+    python3 - "${out}" "${prefix}" <<'PY'
 import json, sys
 with open(sys.argv[1], encoding='utf-8') as stream:
     releases = json.load(stream)
@@ -94,7 +94,7 @@ download_asset_pattern() {
     release_id="$(json_value id "${file}")"
     out="${RELEASE_DIR}/github-assets-${release_id}.json"
     github_api GET "${GITHUB_API}/repos/${GITHUB_REPO}/releases/${release_id}/assets?per_page=100" -o "${out}" >/dev/null
-    asset_name="$(python3 "${out}" "${pattern}" <<'PY'
+    asset_name="$(python3 - "${out}" "${pattern}" <<'PY'
 import fnmatch, json, sys
 with open(sys.argv[1], encoding='utf-8') as stream:
     for item in json.load(stream):
@@ -137,9 +137,10 @@ ensure_release() {
 }
 
 asset_id_by_name() {
-    local release_id="$1" name="$2" out="${RELEASE_DIR}/github-assets-${release_id}.json"
+    local release_id="$1" name="$2"
+    local out="${RELEASE_DIR}/github-assets-${release_id}.json"
     github_api GET "${GITHUB_API}/repos/${GITHUB_REPO}/releases/${release_id}/assets?per_page=100" -o "${out}" >/dev/null
-    python3 "${out}" "$name" <<'PY'
+    python3 - "${out}" "$name" <<'PY'
 import json, sys
 with open(sys.argv[1], encoding='utf-8') as stream:
     for item in json.load(stream):
