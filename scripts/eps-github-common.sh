@@ -34,7 +34,8 @@ need_cmd() { command -v "$1" >/dev/null 2>&1 || die "missing command: $1"; }
 ensure_dir() { mkdir -p "$1"; }
 
 github_header_args() {
-    GITHUB_CURL_HEADERS=(-H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28')
+    local accept="${1:-application/vnd.github+json}"
+    GITHUB_CURL_HEADERS=(-H "Accept: ${accept}" -H 'X-GitHub-Api-Version: 2022-11-28')
     if [ -n "${GITHUB_TOKEN:-}" ]; then
         GITHUB_CURL_HEADERS+=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
     fi
@@ -106,9 +107,9 @@ PY
     [ -n "${asset_name}" ] || return 2
     asset_id="${asset_name%%$'\t'*}"
     ensure_dir "$(dirname "${dest}")"
-    github_header_args
+    github_header_args 'application/octet-stream'
     curl -fsSL --connect-timeout "${GITHUB_CONNECT_TIMEOUT}" --max-time "${GITHUB_MAX_TIME}" \
-        "${GITHUB_CURL_HEADERS[@]}" -H 'Accept: application/octet-stream' \
+        "${GITHUB_CURL_HEADERS[@]}" \
         -o "${dest}.tmp" "${GITHUB_API}/repos/${GITHUB_REPO}/releases/assets/${asset_id}"
     mv "${dest}.tmp" "${dest}"
 }
@@ -172,9 +173,9 @@ download_asset() {
     asset_id="$(asset_id_by_name "${release_id}" "${name}")"
     [ -n "${asset_id}" ] || return 2
     ensure_dir "$(dirname "${dest}")"
-    github_header_args
+    github_header_args 'application/octet-stream'
     curl -fsSL --connect-timeout "${GITHUB_CONNECT_TIMEOUT}" --max-time "${GITHUB_MAX_TIME}" \
-        "${GITHUB_CURL_HEADERS[@]}" -H 'Accept: application/octet-stream' \
+        "${GITHUB_CURL_HEADERS[@]}" \
         -o "${dest}.tmp" "${GITHUB_API}/repos/${GITHUB_REPO}/releases/assets/${asset_id}"
     mv "${dest}.tmp" "${dest}"
 }

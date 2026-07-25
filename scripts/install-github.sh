@@ -21,7 +21,8 @@ need_cmd() {
 }
 
 github_header_args() {
-    GITHUB_CURL_HEADERS=(-H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28")
+    local accept="${1:-application/vnd.github+json}"
+    GITHUB_CURL_HEADERS=(-H "Accept: ${accept}" -H "X-GitHub-Api-Version: 2022-11-28")
     if [ -n "${GITHUB_TOKEN:-}" ]; then
         GITHUB_CURL_HEADERS=(-H "Authorization: Bearer ${GITHUB_TOKEN}" "${GITHUB_CURL_HEADERS[@]}")
     fi
@@ -74,9 +75,8 @@ PY
     [ -n "${asset_id}" ] || die "asset not found in ${tag}: ${pattern}"
     mkdir -p "${dest_dir}"
     log "download ${tag}/${asset_name}" >&2
-    github_header_args
+    github_header_args "application/octet-stream"
     curl -fsSL "${GITHUB_CURL_HEADERS[@]}" \
-        -H "Accept: application/octet-stream" \
         -o "${dest_dir}/${asset_name}.tmp" \
         "${GITHUB_API}/repos/${GITHUB_REPO}/releases/assets/${asset_id}"
     mv "${dest_dir}/${asset_name}.tmp" "${dest_dir}/${asset_name}"
@@ -88,9 +88,8 @@ refresh_deploy_scripts() {
     for name in eps-github-common.sh publish-github.sh update-github.sh install-github.sh; do
         target="${EPS_HOME}/bin/${name}"
         log "refresh deploy script: ${name}"
-        github_header_args
+        github_header_args "application/vnd.github.raw+json"
         curl -fsSL "${GITHUB_CURL_HEADERS[@]}" \
-            -H "Accept: application/vnd.github.raw+json" \
             -o "${target}.tmp" \
             "${GITHUB_API}/repos/${GITHUB_REPO}/contents/scripts/${name}?ref=${GITHUB_BRANCH}"
         mv "${target}.tmp" "${target}"
