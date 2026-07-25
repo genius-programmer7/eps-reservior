@@ -4,10 +4,8 @@ set -euo pipefail
 EPS_HOME="${EPS_HOME:-/opt/eps-reservoir}"
 GITHUB_REPO="${GITHUB_REPO:-genius-programmer7/eps-reservior}"
 GITHUB_API="${GITHUB_API:-https://api.github.com}"
-ENV_TAG="${ENV_TAG:-}"
-APP_TAG="${APP_TAG:-}"
-DATA_TAG="${DATA_TAG:-}"
-MODE="${MODE:-replace}"
+GITHUB_BRANCH="${GITHUB_BRANCH:-main}"
+RELEASE_TAG="${RELEASE_TAG:-eps-current}"
 
 log() {
     printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
@@ -51,33 +49,11 @@ ensure_eps_home() {
     mkdir -p "${EPS_HOME}/bin" "${EPS_HOME}/cache/downloads" "${EPS_HOME}/config"
 }
 
-latest_release_tag() {
-    local prefix="$1"
-    local out="${TMPDIR:-/tmp}/eps-github-releases.$$.json"
-    github_get -o "${out}" "${GITHUB_API}/repos/${GITHUB_REPO}/releases?per_page=100"
-    python3 - "$out" "$prefix" <<'PY'
-import json
-import sys
-path, prefix = sys.argv[1], sys.argv[2]
-with open(path, "r", encoding="utf-8") as f:
-    releases = json.load(f)
-for item in releases:
-    tag = item.get("tag_name") or ""
-    if tag.startswith(prefix):
-        print(tag)
-        sys.exit(0)
-print("")
-PY
-}
-
-download_latest_asset_by_prefix() {
-    local prefix="$1"
-    local pattern="$2"
-    local dest_dir="$3"
-    local explicit_tag="${4:-}"
+download_release_asset() {
+    local pattern="$1"
+    local dest_dir="$2"
     local tag release_file asset_id asset_name
-    tag="${explicit_tag:-$(latest_release_tag "${prefix}")}"
-    [ -n "${tag}" ] || die "no release found by prefix: ${prefix}"
+    tag="${RELEASE_TAG}"
     release_file="${TMPDIR:-/tmp}/eps-github-release-${tag}.$$.json"
     github_get -o "${release_file}" "${GITHUB_API}/repos/${GITHUB_REPO}/releases/tags/${tag}"
     IFS=$'\t' read -r asset_id asset_name < <(python3 - "$release_file" "$pattern" <<'PY'
@@ -97,7 +73,7 @@ PY
 )
     [ -n "${asset_id}" ] || die "asset not found in ${tag}: ${pattern}"
     mkdir -p "${dest_dir}"
-    log "download ${tag}/${asset_name}"
+    log "download ${tag}/${asset_name}" >&2
     github_header_args
     curl -fsSL "${GITHUB_CURL_HEADERS[@]}" \
         -H "Accept: application/octet-stream" \
@@ -105,6 +81,21 @@ PY
         "${GITHUB_API}/repos/${GITHUB_REPO}/releases/assets/${asset_id}"
     mv "${dest_dir}/${asset_name}.tmp" "${dest_dir}/${asset_name}"
     echo "${dest_dir}/${asset_name}"
+}
+
+refresh_deploy_scripts() {
+    local name target
+    for name in eps-github-common.sh publish-github.sh update-github.sh install-github.sh; do
+        target="${EPS_HOME}/bin/${name}"
+        log "refresh deploy script: ${name}"
+        github_header_args
+        curl -fsSL "${GITHUB_CURL_HEADERS[@]}" \
+            -H "Accept: application/vnd.github.raw+json" \
+            -o "${target}.tmp" \
+            "${GITHUB_API}/repos/${GITHUB_REPO}/contents/scripts/${name}?ref=${GITHUB_BRANCH}"
+        mv "${target}.tmp" "${target}"
+        chmod +x "${target}"
+    done
 }
 
 need_cmd curl
@@ -120,9 +111,10 @@ EOF
     chmod 600 "${EPS_HOME}/config/github.env"
 fi
 
-ENV_ASSET="$(download_latest_asset_by_prefix "env-v" "eps-env-*.tar.gz" "${EPS_HOME}/cache/downloads" "${ENV_TAG}")"
+ENV_ASSET="$(download_release_asset "eps-env-*.tar.gz" "${EPS_HOME}/cache/downloads")"
 log "extract env package to $(dirname "${EPS_HOME}")"
 tar -xzf "${ENV_ASSET}" -C "$(dirname "${EPS_HOME}")"
+refresh_deploy_scripts
 
 if [ -n "${GITHUB_TOKEN:-}" ] && [ ! -f "${EPS_HOME}/config/github.env" ]; then
     cat > "${EPS_HOME}/config/github.env" <<EOF
@@ -133,11 +125,12 @@ EOF
 fi
 
 if [ -x "${EPS_HOME}/bin/update-github.sh" ]; then
-    APP_TAG="${APP_TAG}" DATA_TAG="${DATA_TAG}" MODE="${MODE}" "${EPS_HOME}/bin/update-github.sh" --only app
+    "${EPS_HOME}/bin/update-github.sh" --only app
     if [ -x "${EPS_HOME}/bin/bootstrap-env.sh" ]; then
         "${EPS_HOME}/bin/bootstrap-env.sh" install-offline
     fi
-    APP_TAG="${APP_TAG}" DATA_TAG="${DATA_TAG}" MODE="${MODE}" "${EPS_HOME}/bin/update-github.sh" --profile data
+    "${EPS_HOME}/bin/update-github.sh" --only pool-hotel
+    "${EPS_HOME}/bin/update-github.sh" --only pool-name
     "${EPS_HOME}/bin/stop-all.sh" || true
     "${EPS_HOME}/bin/start-all.sh"
 else
