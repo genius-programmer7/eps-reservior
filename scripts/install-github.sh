@@ -53,11 +53,11 @@ ensure_eps_home() {
 download_release_asset() {
     local pattern="$1"
     local dest_dir="$2"
-    local tag release_file asset_id asset_name
+    local tag release_file asset_name asset_url
     tag="${RELEASE_TAG}"
     release_file="${TMPDIR:-/tmp}/eps-github-release-${tag}.$$.json"
     github_get -o "${release_file}" "${GITHUB_API}/repos/${GITHUB_REPO}/releases/tags/${tag}"
-    IFS=$'\t' read -r asset_id asset_name < <(python3 - "$release_file" "$pattern" <<'PY'
+    IFS=$'\t' read -r asset_name asset_url < <(python3 - "$release_file" "$pattern" <<'PY'
 import fnmatch
 import json
 import sys
@@ -67,18 +67,18 @@ with open(path, "r", encoding="utf-8") as f:
 for item in doc.get("assets", []):
     name = item.get("name") or ""
     if fnmatch.fnmatch(name, pattern):
-        print(str(item.get("id") or "") + "\t" + name)
+        print(name + "\t" + (item.get("browser_download_url") or ""))
         sys.exit(0)
 print("\t")
 PY
 )
-    [ -n "${asset_id}" ] || die "asset not found in ${tag}: ${pattern}"
+    [ -n "${asset_name}" ] && [ -n "${asset_url}" ] || die "asset not found in ${tag}: ${pattern}"
     mkdir -p "${dest_dir}"
     log "download ${tag}/${asset_name}" >&2
     github_header_args "application/octet-stream"
     curl -fsSL "${GITHUB_CURL_HEADERS[@]}" \
         -o "${dest_dir}/${asset_name}.tmp" \
-        "${GITHUB_API}/repos/${GITHUB_REPO}/releases/assets/${asset_id}"
+        "${asset_url}"
     mv "${dest_dir}/${asset_name}.tmp" "${dest_dir}/${asset_name}"
     echo "${dest_dir}/${asset_name}"
 }

@@ -89,28 +89,30 @@ PY
 }
 
 download_asset_pattern() {
-    local tag="$1" pattern="$2" dest="$3" release_id asset_id asset_name file out
+    local tag="$1" pattern="$2" dest="$3" release_id asset_info asset_name asset_url file out
     file="$(release_file "${tag}")"
     get_release "${tag}" >/dev/null || return 1
     release_id="$(json_value id "${file}")"
     out="${RELEASE_DIR}/github-assets-${release_id}.json"
     github_api GET "${GITHUB_API}/repos/${GITHUB_REPO}/releases/${release_id}/assets?per_page=100" -o "${out}" >/dev/null
-    asset_name="$(python3 - "${out}" "${pattern}" <<'PY'
+    asset_info="$(python3 - "${out}" "${pattern}" <<'PY'
 import fnmatch, json, sys
 with open(sys.argv[1], encoding='utf-8') as stream:
     for item in json.load(stream):
         if fnmatch.fnmatch(item.get('name', ''), sys.argv[2]):
-            print(str(item.get('id', '')) + '\t' + item.get('name', ''))
+            print(item.get('name', '') + '\t' + item.get('browser_download_url', ''))
             break
 PY
 )"
-    [ -n "${asset_name}" ] || return 2
-    asset_id="${asset_name%%$'\t'*}"
+    [ -n "${asset_info}" ] || return 2
+    asset_name="${asset_info%%$'\t'*}"
+    asset_url="${asset_info#*$'\t'}"
+    [ -n "${asset_name}" ] && [ -n "${asset_url}" ] || return 2
     ensure_dir "$(dirname "${dest}")"
     github_header_args 'application/octet-stream'
     curl -fsSL --connect-timeout "${GITHUB_CONNECT_TIMEOUT}" --max-time "${GITHUB_MAX_TIME}" \
         "${GITHUB_CURL_HEADERS[@]}" \
-        -o "${dest}.tmp" "${GITHUB_API}/repos/${GITHUB_REPO}/releases/assets/${asset_id}"
+        -o "${dest}.tmp" "${asset_url}"
     mv "${dest}.tmp" "${dest}"
 }
 
@@ -166,18 +168,7 @@ upload_asset() {
 }
 
 download_asset() {
-    local tag="$1" name="$2" dest="$3" release_id asset_id
-    local file="$(release_file "${tag}")"
-    get_release "${tag}" >/dev/null || return 1
-    release_id="$(json_value id "${file}")"
-    asset_id="$(asset_id_by_name "${release_id}" "${name}")"
-    [ -n "${asset_id}" ] || return 2
-    ensure_dir "$(dirname "${dest}")"
-    github_header_args 'application/octet-stream'
-    curl -fsSL --connect-timeout "${GITHUB_CONNECT_TIMEOUT}" --max-time "${GITHUB_MAX_TIME}" \
-        "${GITHUB_CURL_HEADERS[@]}" \
-        -o "${dest}.tmp" "${GITHUB_API}/repos/${GITHUB_REPO}/releases/assets/${asset_id}"
-    mv "${dest}.tmp" "${dest}"
+    download_asset_pattern "$1" "$2" "$3"
 }
 
 mysql_exec() {
