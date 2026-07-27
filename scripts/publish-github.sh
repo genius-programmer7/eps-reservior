@@ -59,7 +59,7 @@ build_app_source() {
 build_env() {
     local output="${BUILD_DIR}/eps-env-macos-$(uname -m).tar.gz"
     [ -d "${EPS_HOME}/soft" ] || die "missing EPS_HOME/soft"
-    log "build environment package"
+    log "build environment package" >&2
     (
         cd "${EPS_HOME}"
         COPYFILE_DISABLE=1 tar \
