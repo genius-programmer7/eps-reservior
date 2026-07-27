@@ -79,12 +79,15 @@ GITHUB_TOKEN=你的 GitHub token
 
 ## 新机器安装
 
+当前环境包包含 macOS Apple Silicon（`arm64`）版 JDK 和 MySQL；Intel Mac（`x86_64`）不能直接使用该 Release。新机器还需要能访问 GitHub，并准备具有仓库内容读取权限的 Token。
+
 ```bash
 git clone https://github.com/genius-programmer7/eps-reservior.git /tmp/eps-reservior
 
 GITHUB_REPO=genius-programmer7/eps-reservior \
 GITHUB_TOKEN=你的 GitHub token \
+BRIDGE_BASE_URL=http://jproduct-service-mix-hd.vip.elong.com/rest/mix \
 bash /tmp/eps-reservior/scripts/install-github.sh
 ```
 
-安装程序会下载 `eps-current` 环境包，随后从仓库刷新最新版部署脚本，再安装 Jar、酒店池和姓名池。
+`BRIDGE_BASE_URL` 应填写这台 Local 实际要桥接的 Mix 地址；线上/灰度均可，当前示例使用灰度。安装程序会下载 `eps-current` 环境包到 `/opt/eps-reservoir`，随后从仓库刷新最新版部署脚本，再安装 Jar、酒店池和姓名池。

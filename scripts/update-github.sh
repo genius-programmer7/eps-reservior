@@ -38,7 +38,7 @@ ensure_dir "${EPS_HOME}/backup/mysql"
 download_env() {
     local tag="${RELEASE_TAG}" dest="${RELEASE_DIR}/download/eps-env.tar.gz"
     download_asset_pattern "${tag}" 'eps-env-*.tar.gz' "${dest}" || die "environment asset not found: ${tag}"
-    tar -xzf "${dest}" -C "$(dirname "${EPS_HOME}")"
+    tar -xzf "${dest}" -C "${EPS_HOME}"
     log "applied environment: ${tag}"
 }
 

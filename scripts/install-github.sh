@@ -6,6 +6,18 @@ GITHUB_REPO="${GITHUB_REPO:-genius-programmer7/eps-reservior}"
 GITHUB_API="${GITHUB_API:-https://api.github.com}"
 GITHUB_BRANCH="${GITHUB_BRANCH:-main}"
 RELEASE_TAG="${RELEASE_TAG:-eps-current}"
+GITHUB_ENV_FILE="${GITHUB_ENV_FILE:-${EPS_HOME}/config/github.env}"
+
+if [ -f "${GITHUB_ENV_FILE}" ]; then
+    set -a
+    # shellcheck disable=SC1090
+    . "${GITHUB_ENV_FILE}"
+    set +a
+fi
+GITHUB_REPO="${GITHUB_REPO:-genius-programmer7/eps-reservior}"
+GITHUB_API="${GITHUB_API:-https://api.github.com}"
+GITHUB_BRANCH="${GITHUB_BRANCH:-main}"
+RELEASE_TAG="${RELEASE_TAG:-eps-current}"
 
 log() {
     printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
@@ -102,6 +114,10 @@ refresh_deploy_scripts() {
 need_cmd curl
 need_cmd python3
 need_cmd tar
+case "$(uname -m)" in
+    arm64|aarch64) ;;
+    *) die "eps-current environment is macOS arm64 only; current architecture: $(uname -m)" ;;
+esac
 ensure_eps_home
 
 if [ -n "${GITHUB_TOKEN:-}" ] && [ ! -f "${EPS_HOME}/config/github.env" ]; then
@@ -113,8 +129,8 @@ EOF
 fi
 
 ENV_ASSET="$(download_release_asset "eps-env-*.tar.gz" "${EPS_HOME}/cache/downloads")"
-log "extract env package to $(dirname "${EPS_HOME}")"
-tar -xzf "${ENV_ASSET}" -C "$(dirname "${EPS_HOME}")"
+log "extract env package to ${EPS_HOME}"
+tar -xzf "${ENV_ASSET}" -C "${EPS_HOME}"
 refresh_deploy_scripts
 
 if [ -n "${GITHUB_TOKEN:-}" ] && [ ! -f "${EPS_HOME}/config/github.env" ]; then
