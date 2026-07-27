@@ -45,6 +45,7 @@ download_env() {
 download_app() {
     local tag="${RELEASE_TAG}" dest="${RELEASE_DIR}/download/${APP_NAME}.jar" target="${APP_DIR}/target/${APP_NAME}.jar"
     download_asset_pattern "${tag}" "${APP_NAME}.jar" "${dest}" || die "Jar asset not found: ${tag}"
+    ensure_dir "$(dirname "${target}")"
     if [ -s "${target}" ]; then
         APP_BACKUP="${EPS_HOME}/backup/app/${APP_NAME}-$(date '+%Y%m%d-%H%M%S').jar"
         cp "${target}" "${APP_BACKUP}"
