@@ -38,6 +38,10 @@ ensure_dir "${EPS_HOME}/backup/mysql"
 download_env() {
     local tag="${RELEASE_TAG}" dest="${RELEASE_DIR}/download/eps-env.tar.gz"
     download_asset_pattern "${tag}" 'eps-env-*.tar.gz' "${dest}" || die "environment asset not found: ${tag}"
+    if ! tar -tzf "${dest}" >/dev/null; then
+        rm -f "${dest}"
+        die "invalid or incomplete environment asset: ${tag}"
+    fi
     tar -xzf "${dest}" -C "${EPS_HOME}"
     log "applied environment: ${tag}"
 }
@@ -68,6 +72,10 @@ apply_pool() {
     local table="$1" tag="${RELEASE_TAG}"
     local dest="${RELEASE_DIR}/download/${table}.sql.gz"
     download_asset_pattern "${tag}" "mysql-${table}-full*.sql.gz" "${dest}" || die "pool asset not found: ${tag}/${table}"
+    if ! gzip -t "${dest}"; then
+        rm -f "${dest}"
+        die "invalid or incomplete pool asset: ${tag}/${table}"
+    fi
     table_exists "${table}" || die "pool table does not exist: ${table}"
     local backup="${EPS_HOME}/backup/mysql/${table}-$(date '+%Y%m%d-%H%M%S').sql.gz"
     mysqldump_exec --single-transaction --quick --skip-lock-tables --default-character-set=utf8mb4 \

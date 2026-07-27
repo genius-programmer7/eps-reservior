@@ -49,6 +49,26 @@ github_api() {
         -X "${method}" "${GITHUB_CURL_HEADERS[@]}" "$@" "${url}"
 }
 
+download_url_resumable() {
+    local url="$1" dest="$2"
+    local attempt=1 max_attempts="${GITHUB_DOWNLOAD_ATTEMPTS:-20}"
+    local attempt_timeout="${GITHUB_DOWNLOAD_ATTEMPT_TIMEOUT:-900}"
+    ensure_dir "$(dirname "${dest}")"
+    while [ "${attempt}" -le "${max_attempts}" ]; do
+        if curl --http1.1 -fsSL --connect-timeout "${GITHUB_CONNECT_TIMEOUT}" \
+            --max-time "${attempt_timeout}" --continue-at - \
+            "${GITHUB_CURL_HEADERS[@]}" -o "${dest}" "${url}"; then
+            [ -s "${dest}" ] && return 0
+        fi
+        attempt=$((attempt + 1))
+        if [ "${attempt}" -le "${max_attempts}" ]; then
+            log "download interrupted, resume attempt ${attempt}/${max_attempts}" >&2
+            sleep 3
+        fi
+    done
+    return 1
+}
+
 json_value() {
     local key="$1" file="$2"
     python3 - "$key" "$file" <<'PY'
@@ -110,10 +130,9 @@ PY
     [ -n "${asset_name}" ] && [ -n "${asset_url}" ] || return 2
     ensure_dir "$(dirname "${dest}")"
     github_header_args 'application/octet-stream'
-    curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors \
-        --connect-timeout "${GITHUB_CONNECT_TIMEOUT}" --max-time "${GITHUB_MAX_TIME}" \
-        "${GITHUB_CURL_HEADERS[@]}" \
-        -o "${dest}.tmp" "${asset_url}"
+    if ! download_url_resumable "${asset_url}" "${dest}.tmp"; then
+        return 1
+    fi
     mv "${dest}.tmp" "${dest}"
 }
 

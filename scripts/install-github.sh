@@ -42,7 +42,25 @@ github_header_args() {
 
 github_get() {
     github_header_args
-    curl -fsSL "${GITHUB_CURL_HEADERS[@]}" "$@"
+    curl --http1.1 -fsSL "${GITHUB_CURL_HEADERS[@]}" "$@"
+}
+
+download_url_resumable() {
+    local url="$1" dest="$2"
+    local attempt=1 max_attempts="${GITHUB_DOWNLOAD_ATTEMPTS:-20}"
+    local attempt_timeout="${GITHUB_DOWNLOAD_ATTEMPT_TIMEOUT:-900}"
+    while [ "${attempt}" -le "${max_attempts}" ]; do
+        if curl --http1.1 -fsSL --connect-timeout 20 --max-time "${attempt_timeout}" \
+            --continue-at - "${GITHUB_CURL_HEADERS[@]}" -o "${dest}" "${url}"; then
+            [ -s "${dest}" ] && return 0
+        fi
+        attempt=$((attempt + 1))
+        if [ "${attempt}" -le "${max_attempts}" ]; then
+            log "download interrupted, resume attempt ${attempt}/${max_attempts}" >&2
+            sleep 3
+        fi
+    done
+    return 1
 }
 
 ensure_eps_home() {
@@ -88,10 +106,9 @@ PY
     mkdir -p "${dest_dir}"
     log "download ${tag}/${asset_name}" >&2
     github_header_args "application/octet-stream"
-    curl -fsSL --connect-timeout 20 --retry 5 --retry-delay 2 --retry-all-errors \
-        "${GITHUB_CURL_HEADERS[@]}" \
-        -o "${dest_dir}/${asset_name}.tmp" \
-        "${asset_url}"
+    if ! download_url_resumable "${asset_url}" "${dest_dir}/${asset_name}.tmp"; then
+        die "download failed after retries: ${tag}/${asset_name}"
+    fi
     mv "${dest_dir}/${asset_name}.tmp" "${dest_dir}/${asset_name}"
     echo "${dest_dir}/${asset_name}"
 }
@@ -129,6 +146,10 @@ EOF
 fi
 
 ENV_ASSET="$(download_release_asset "eps-env-*.tar.gz" "${EPS_HOME}/cache/downloads")"
+if ! tar -tzf "${ENV_ASSET}" >/dev/null; then
+    rm -f "${ENV_ASSET}"
+    die "invalid or incomplete environment package: ${ENV_ASSET}"
+fi
 log "extract env package to ${EPS_HOME}"
 tar -xzf "${ENV_ASSET}" -C "${EPS_HOME}"
 refresh_deploy_scripts
